@@ -5,6 +5,7 @@ namespace SIL\Webonary;
 use SIL\Webonary\Widgets\AdminWidget;
 use SIL\Webonary\Widgets\ConfigWidget;
 use WP_Admin_Bar;
+use WP_User;
 use wpdb;
 
 class Admin
@@ -281,5 +282,83 @@ HTML;
 			// Disables the block editor from managing widgets.
 			add_filter('use_widgets_block_editor', '__return_false');
 		}
+	}
+
+	/**
+	 * @param bool[] $all_caps Array of key/value pairs where keys represent a capability name
+	 *                         and boolean values represent whether the user has that capability.
+	 *
+	 * @param string[] $caps Required primitive capabilities for the requested capability.
+	 *
+	 * @param array $args Arguments that accompany the requested capability check.
+	 *                    {
+	 *                        0 {string} Requested capability.
+	 *                        1 {int} Concerned user ID.
+	 *                     ...2 {mixed} Optional second and further parameters, typically object ID.
+	 *                    }
+	 *
+	 * @param WP_User $user
+	 *
+	 * @return array
+	 * @noinspection PhpUnusedParameterInspection
+	 */
+	public static function CheckAdminPermission(array $all_caps, ?array $caps = null, ?array $args = null, ?WP_User $user = null): array
+	{
+		// NOTE: A super admin will never enter this hook, they always have permission.
+
+		// check for permission to edit the copyright page
+		self::RestrictCopyrightPage($all_caps);
+
+		return $all_caps;
+	}
+
+	public static function RestrictCopyrightPage(array &$all_caps): void
+	{
+		// only run this fore the edit post URL
+		if (!str_contains($_SERVER['REQUEST_URI'], 'wp-admin/post.php'))
+			return;
+
+		// the querystring 'post' value must be an int greater than zero
+		if (!isset($_GET['post']) || !ctype_digit($_GET['post']))
+			return;
+
+		$post_id = intval($_GET['post']);
+		if ($post_id <= 0)
+			return;
+
+		$post = get_post($post_id);
+		if (empty($post))
+			return;
+
+		if (!str_contains(strtolower($post->post_title), 'copyright'))
+			return;
+
+		if (!self::BlogIsPublished())
+			return;
+
+
+		$all_caps['edit_pages'] = false;
+		$all_caps['edit_others_pages'] = false;
+		$all_caps['edit_published_pages'] = false;
+		$all_caps['edit_posts'] = false;
+		$all_caps['edit_others_posts'] = false;
+		$all_caps['edit_published_posts'] = false;
+	}
+
+	private static function BlogIsPublished(): bool
+	{
+		global $wpdb;
+
+		$site = get_blog_details();
+
+		// NOTE: $wpdb->prefix includes the site ID, like wp_1234_, but $wpdb->base_prefix does not, like wp_
+		$sql = <<<SQL
+SELECT link_updated
+FROM {$wpdb->base_prefix}links
+WHERE link_url LIKE '%$site->path'
+SQL;
+		$published_date = $wpdb->get_var($sql);
+
+		return !empty($published_date) && $published_date != '0000-00-00 00:00:00';
 	}
 }

@@ -49,6 +49,9 @@ class Hooks
 
 		$hooks_set += (int)add_action('network_admin_menu', [Admin::class, 'AddLanguageProblemMenuItem']);
 
+		// lock the copyright page once published
+		$hooks_set += (int)add_filter('user_has_cap', [Admin::class, 'CheckAdminPermission'], 999995, 4);
+
 		/**
 		 * see: https://www.monsterinsights.com/docs/how-to-disable-the-monsterinsights-dashboard-widget/
 		 * Had to put this here rather than in the theme because the MonsterInsights plugin is already
