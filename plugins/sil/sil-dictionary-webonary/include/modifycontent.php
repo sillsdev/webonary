@@ -13,7 +13,16 @@ function addLangQuery($content): string
 
 	// load the string into the DOM (this is your page's HTML), see below for more info
 	libxml_use_internal_errors(true);
-	$content = iconv('UTF-8', 'UCS-4', trim($content));
+
+	/****************************************************************
+	 * NOTE: REPLACED THE FOLLOWING LINE WITH THE LINE BELOW IT.
+	 *
+	 * On Ubuntu 26.04, iconv() is escaping HTML tags. For example,
+	 *   instead of this: "<div>your content here</div>"
+	 *   it outputs this: "&lt;div&gt;your content here&lt;/div&gt;"
+	 ****************************************************************/
+//	$content = iconv('UTF-8', 'UCS-4', trim($content));
+	$content = mb_encode_numericentity(trim($content), [0x80, 0x10FFFF, 0, ~0], 'UTF-8');
 
 	if (empty($content))
 		return '';
